@@ -60,7 +60,7 @@ public class BpmnModifierAgent {
     }
 
     public String modifyWorkflow(String information, String currentXml, String userRequest) {
-        MessageCreateParams params = MessageCreateParams.builder()
+        MessageCreateParams.Builder builder = MessageCreateParams.builder()
                 .model(model)
                 .maxTokens(16000L)
                 .system(SYSTEM_PROMPT.replace("{{information}}", information))
@@ -69,13 +69,16 @@ public class BpmnModifierAgent {
                         .replace("{{currentXml}}", currentXml))
                 .outputConfig(BetaOutputConfig.builder()
                         .effort(BetaOutputConfig.Effort.MEDIUM)
-                        .build())
-                // If a safety classifier declines the request, the API retries it on a fallback model
-                .addBeta("server-side-fallback-2026-07-01")
-                .fallbacksDefault()
-                .build();
+                        .build());
 
-        BetaMessage response = client.beta().messages().create(params);
+        // If a safety classifier declines the request, the API retries it on a fallback model.
+        // Haiku models have no server-side fallback, so skip it for them.
+        if (!model.startsWith("claude-haiku")) {
+            builder.addBeta("server-side-fallback-2026-07-01")
+                    .fallbacksDefault();
+        }
+
+        BetaMessage response = client.beta().messages().create(builder.build());
 
         BetaStopReason stopReason = response.stopReason().orElse(null);
         if (BetaStopReason.REFUSAL.equals(stopReason)) {
