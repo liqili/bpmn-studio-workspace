@@ -1,0 +1,39 @@
+# --- Secrets ---
+# The root .env is tracked with a placeholder key; keep real keys local
+# (run `git update-index --skip-worktree .env` before adding yours)
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# --- Java / Maven ---
+target/
+*.class
+*.jar
+*.war
+hs_err_pid*.log
+
+# --- Node / React ---
+node_modules/
+build/
+dist/
+coverage/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# --- IDEs and editors ---
+.idea/
+*.iml
+.vscode/
+*.swp
+*.swo
+*~
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+
+# --- Logs ---
+*.log
+logs/
