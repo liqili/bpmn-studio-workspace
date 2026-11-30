@@ -34,7 +34,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        - REACT_APP_API_BASE_URL=http://localhost:8080
+        - REACT_APP_API_BASE_URL=https://api.euroka.co.nz
     container_name: bpmn-frontend
     ports:
       - "3000:80"
