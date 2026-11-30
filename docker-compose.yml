@@ -26,8 +26,8 @@ services:
       - DB_NAME=bpmn_db
       - DB_USER=engine_user
       - DB_PASSWORD=mysecretpassword
-      # Provide a default fallback demo key or intercept via host environment
-      - OPENAI_API_KEY=demo
+      # Read from the host environment or the .env file next to this file
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:?Set ANTHROPIC_API_KEY in .env}
 
   frontend:
     build:

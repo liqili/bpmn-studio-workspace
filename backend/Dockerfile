@@ -10,12 +10,12 @@ RUN mvn dependency:go-offline -B
 COPY src ./src
 RUN mvn clean package -DskipTests
 
-# --- Stage 2: Runtime Environment using Alpine ---
-FROM eclipse-temurin:17-jre-alpine
+# --- Stage 2: Runtime Environment (glibc-based: the in-process ONNX embedding model does not run on Alpine/musl) ---
+FROM eclipse-temurin:17-jre
 WORKDIR /app
 
-# Run as unprivileged user for security (Alpine Syntax)
-RUN addgroup -S spring && adduser -S spring -G spring
+# Run as unprivileged user for security
+RUN groupadd --system spring && useradd --system --create-home --gid spring spring
 USER spring:spring
 
 COPY --from=build /app/target/*.jar app.jar
