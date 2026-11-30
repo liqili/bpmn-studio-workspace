@@ -3,7 +3,6 @@ package com.engineering.starter.controller;
 import com.engineering.starter.dto.BpmnMutationRequest;
 import com.engineering.starter.dto.BpmnMutationResponse;
 import com.engineering.starter.service.BpmnAiEngineService;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -11,9 +10,6 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/bpmn")
 //@CrossOrigin(origins = "http://localhost:3000")
 public class BpmnModelerController {
-
-    @Value("${openai.api.key}")
-    private String apiKey;
 
     private final BpmnAiEngineService aiEngineService;
 
@@ -23,7 +19,7 @@ public class BpmnModelerController {
 
     @PostMapping("/generate")
     public ResponseEntity<BpmnMutationResponse> mutateWorkflowLayout(@RequestBody BpmnMutationRequest request) {
-        System.out.println("[Spring Boot 3.5] Passing prompt context to OpenAI: " + request.getUserRequest());
+        System.out.println("[Spring Boot 3.5] Passing prompt context to Claude: " + request.getUserRequest());
 
         try {
             var modifiedXml = aiEngineService.executeXmlMutation(request.getCurrentXml(), request.getUserRequest()); // Clean
@@ -45,7 +41,7 @@ public class BpmnModelerController {
 
             return ResponseEntity.ok(new BpmnMutationResponse(modifiedXml));
         } catch (Exception e) {
-            System.err.println("[ERROR] OpenAI interface execution pipeline failure: " + e.getMessage());
+            System.err.println("[ERROR] Claude interface execution pipeline failure: " + e.getMessage());
             return ResponseEntity.internalServerError().build();
         }
     }

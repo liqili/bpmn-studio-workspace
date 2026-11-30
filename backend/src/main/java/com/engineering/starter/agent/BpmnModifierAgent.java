@@ -1,12 +1,20 @@
 package com.engineering.starter.agent;
 
-import dev.langchain4j.service.SystemMessage;
-import dev.langchain4j.service.UserMessage;
-import dev.langchain4j.service.V;
+import com.anthropic.client.AnthropicClient;
+import com.anthropic.models.beta.messages.BetaMessage;
+import com.anthropic.models.beta.messages.BetaOutputConfig;
+import com.anthropic.models.beta.messages.BetaStopReason;
+import com.anthropic.models.beta.messages.BetaTextBlock;
+import com.anthropic.models.beta.messages.MessageCreateParams;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
 
-public interface BpmnModifierAgent {
+import java.util.stream.Collectors;
 
-    @SystemMessage("""
+@Component
+public class BpmnModifierAgent {
+
+    private static final String SYSTEM_PROMPT = """
     You are a BPMN 2.0 XML generator.
 
     HARD RULES (NON-NEGOTIABLE):
@@ -33,17 +41,53 @@ public interface BpmnModifierAgent {
 
     RETRIEVED RULES:
     {{information}}
-    """)
-        @UserMessage("""
+    """;
+
+    private static final String USER_PROMPT = """
     CURRENT BPMN XML:
     {{currentXml}}
 
     USER REQUEST:
     {{userRequest}}
-    """)
-    String modifyWorkflow(
-            @V("information") String information,
-            @V("currentXml") String currentXml,
-            @V("userRequest") String userRequest
-    );
+    """;
+
+    private final AnthropicClient client;
+    private final String model;
+
+    public BpmnModifierAgent(AnthropicClient client, @Value("${anthropic.model}") String model) {
+        this.client = client;
+        this.model = model;
+    }
+
+    public String modifyWorkflow(String information, String currentXml, String userRequest) {
+        MessageCreateParams params = MessageCreateParams.builder()
+                .model(model)
+                .maxTokens(16000L)
+                .system(SYSTEM_PROMPT.replace("{{information}}", information))
+                .addUserMessage(USER_PROMPT
+                        .replace("{{userRequest}}", userRequest)
+                        .replace("{{currentXml}}", currentXml))
+                .outputConfig(BetaOutputConfig.builder()
+                        .effort(BetaOutputConfig.Effort.MEDIUM)
+                        .build())
+                // If a safety classifier declines the request, the API retries it on a fallback model
+                .addBeta("server-side-fallback-2026-07-01")
+                .fallbacksDefault()
+                .build();
+
+        BetaMessage response = client.beta().messages().create(params);
+
+        BetaStopReason stopReason = response.stopReason().orElse(null);
+        if (BetaStopReason.REFUSAL.equals(stopReason)) {
+            throw new IllegalStateException("Claude declined the request: " + response.stopDetails().orElse(null));
+        }
+        if (BetaStopReason.MAX_TOKENS.equals(stopReason)) {
+            throw new IllegalStateException("Claude hit max_tokens before finishing the BPMN XML");
+        }
+
+        return response.content().stream()
+                .flatMap(block -> block.text().stream())
+                .map(BetaTextBlock::text)
+                .collect(Collectors.joining());
+    }
 }

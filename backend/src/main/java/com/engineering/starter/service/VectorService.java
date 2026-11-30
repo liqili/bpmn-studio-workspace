@@ -5,9 +5,9 @@ import dev.langchain4j.data.document.loader.FileSystemDocumentLoader;
 import dev.langchain4j.data.document.splitter.DocumentSplitters;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
-import dev.langchain4j.model.openai.OpenAiEmbeddingModel;
 import dev.langchain4j.store.embedding.EmbeddingStore;
 import dev.langchain4j.store.embedding.EmbeddingStoreIngestor;
+import com.engineering.starter.config.VectorStoreConfig;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -19,18 +19,17 @@ import java.nio.file.Paths;
 @Service
 public class VectorService {
 
-    @Value("${openai.api.key}")
-    private String apiKey;
-
     @Value("classpath:bpmn-rules.txt")
     private Resource bpmnRulesResource;
 
     private final EmbeddingStore<TextSegment> embeddingStore;
+    private final EmbeddingModel embeddingModel;
     private final JdbcTemplate jdbcTemplate;
 
     // Constructor injection reuses your existing configuration beans smoothly
-    public VectorService(EmbeddingStore<TextSegment> embeddingStore, JdbcTemplate jdbcTemplate) {
+    public VectorService(EmbeddingStore<TextSegment> embeddingStore, EmbeddingModel embeddingModel, JdbcTemplate jdbcTemplate) {
         this.embeddingStore = embeddingStore;
+        this.embeddingModel = embeddingModel;
         this.jdbcTemplate = jdbcTemplate;
     }
 
@@ -48,13 +47,7 @@ public class VectorService {
             return;
         }
 
-        System.out.println("Initializing BPMN Knowledge base vectors via OpenAI API...");
-
-        // 3. Instantiate OpenAI Embedding Model
-        EmbeddingModel embeddingModel = OpenAiEmbeddingModel.builder()
-                .apiKey(this.apiKey)
-                .modelName("text-embedding-3-small") // High-efficiency, 1536-dimension architecture
-                .build();
+        System.out.println("Initializing BPMN Knowledge base vectors with the in-process embedding model...");
 
         try {
             // 4. Delegate heavy lifting directly to LangChain4j's native document loaders
@@ -87,7 +80,7 @@ public class VectorService {
     private boolean isVectorTablePopulated() {
         try {
             Integer count = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM bpmn_knowledge_vectors", Integer.class);
+                    "SELECT COUNT(*) FROM " + VectorStoreConfig.VECTOR_TABLE, Integer.class);
             return count != null && count > 0;
         } catch (Exception e) {
             // Catches table relation missing states on a completely blank database initial boot
